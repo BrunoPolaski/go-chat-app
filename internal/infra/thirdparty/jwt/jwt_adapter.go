@@ -9,9 +9,23 @@ import (
 
 type JWTAdapter struct{}
 
+func secret() ([]byte, *utility.RestErr) {
+	key := os.Getenv("JWT_SECRET")
+	if key == "" {
+		return nil, utility.NewInternalServerError("JWT_SECRET is not set")
+	}
+
+	return []byte(key), nil
+}
+
 func (ja *JWTAdapter) GenerateToken(claims map[string]interface{}) (string, *utility.RestErr) {
+	key, restErr := secret()
+	if restErr != nil {
+		return "", restErr
+	}
+
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims(claims)).
-		SignedString([]byte(os.Getenv("JWT_SECRET")))
+		SignedString(key)
 	if err != nil {
 		return "", utility.NewInternalServerError("error when trying to sign token")
 	}
@@ -20,9 +34,14 @@ func (ja *JWTAdapter) GenerateToken(claims map[string]interface{}) (string, *uti
 }
 
 func (ja *JWTAdapter) ParseToken(token string) (map[string]interface{}, *utility.RestErr) {
+	key, restErr := secret()
+	if restErr != nil {
+		return nil, restErr
+	}
+
 	claims := jwt.MapClaims{}
 	parsed, err := jwt.ParseWithClaims(token, claims, func(*jwt.Token) (interface{}, error) {
-		return []byte(os.Getenv("JWT_SECRET")), nil
+		return key, nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil || !parsed.Valid {
 		return nil, utility.NewUnauthorizedError("invalid token")
