@@ -33,3 +33,16 @@ func TestRoundTrip(t *testing.T) {
 		t.Fatalf("round trip failed: %v %v", claims, err)
 	}
 }
+
+func TestTamperedTokenIsRejected(t *testing.T) {
+	t.Setenv("JWT_SECRET", "s3cret")
+	ja := &JWTAdapter{}
+
+	token, err := ja.GenerateToken(map[string]interface{}{"sub": "42"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ja.ParseToken(token + "x"); err == nil {
+		t.Fatal("ParseToken accepted a tampered token")
+	}
+}

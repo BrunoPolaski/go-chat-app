@@ -2,6 +2,8 @@ package entity
 
 import (
 	"net/http"
+	"os"
+	"strings"
 	"sync"
 
 	"github.com/gorilla/websocket"
@@ -18,7 +20,21 @@ var ServerInstance = &Server{
 }
 
 var Upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool {
+	CheckOrigin: originAllowed,
+}
+
+func originAllowed(r *http.Request) bool {
+	allowed := os.Getenv("ALLOWED_ORIGINS")
+	if allowed == "" {
 		return true
-	},
+	}
+
+	origin := r.Header.Get("Origin")
+	for _, o := range strings.Split(allowed, ",") {
+		if strings.TrimSpace(o) == origin {
+			return true
+		}
+	}
+
+	return false
 }

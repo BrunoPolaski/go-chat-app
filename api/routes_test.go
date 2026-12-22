@@ -99,10 +99,12 @@ func TestLoginWithWrongPasswordIsUnauthorized(t *testing.T) {
 
 func TestLoginAndWebSocketShareOneServer(t *testing.T) {
 	ts := newServer(t)
-	if resp, _ := login(t, ts, "pw1234"); resp.StatusCode != http.StatusOK {
+	resp, body := login(t, ts, "pw1234")
+	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("login status %d", resp.StatusCode)
 	}
-	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(ts.URL, "http")+"/ws", nil)
+	token := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(body), `{"accessToken":"`), `"}`)
+	conn, resp, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(ts.URL, "http")+"/ws?token="+token, nil)
 	if err != nil {
 		t.Fatalf("ws dial: %v", err)
 	}
