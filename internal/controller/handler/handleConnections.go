@@ -3,10 +3,14 @@ package handler
 import (
 	"fmt"
 	"net/http"
+	"strconv"
+	"sync/atomic"
 
 	entity "github.com/BrunoPolaski/go-chat-app/internal/domain/entity/http"
 	"github.com/BrunoPolaski/go-chat-app/internal/infra/thirdparty/thirdparty_contract"
 )
+
+var nextClientID atomic.Uint64
 
 type HandleConnections struct {
 	logger         thirdparty_contract.LoggerContract
@@ -33,7 +37,7 @@ func (hc *HandleConnections) Handle(w http.ResponseWriter, r *http.Request) {
 
 	client := &entity.Client{
 		Conn: conn,
-		ID:   "1",
+		ID:   strconv.FormatUint(nextClientID.Add(1), 10),
 	}
 
 	entity.ServerInstance.Mutex.Lock()
