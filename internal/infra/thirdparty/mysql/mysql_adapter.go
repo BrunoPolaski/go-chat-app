@@ -3,6 +3,7 @@ package mysql
 import (
 	"database/sql"
 	"errors"
+	"os"
 	"strings"
 
 	"github.com/BrunoPolaski/go-chat-app/pkg/utility"
@@ -17,13 +18,20 @@ func NewMySQLAdapter() *mySQLAdapter {
 	return &mySQLAdapter{}
 }
 
+func dsn() string {
+	if value := os.Getenv("DB_DSN"); value != "" {
+		return value
+	}
+	return "root:root@tcp(127.0.0.1:3306)/chat_app"
+}
+
 func (msa *mySQLAdapter) Connect() (*sql.DB, error) {
 	if msa.db != nil {
 		return msa.db, nil
 	}
 
 	var err error
-	msa.db, err = sql.Open("mysql", "root:root@tcp(127.0.0.1:3306)/chat")
+	msa.db, err = sql.Open("mysql", dsn())
 	if err != nil {
 		return nil, err
 	}

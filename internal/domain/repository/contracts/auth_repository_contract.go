@@ -6,6 +6,5 @@ import (
 )
 
 type AuthRepositoryContract interface {
-	SignUp(user entity.User) *utility.RestErr
-	SignIn(username, password string) *utility.RestErr
+	FindUser(email string) (entity.User, *utility.RestErr)
 }

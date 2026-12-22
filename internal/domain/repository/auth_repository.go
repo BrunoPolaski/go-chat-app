@@ -1,6 +1,9 @@
 package repository
 
 import (
+	"database/sql"
+	"errors"
+
 	"github.com/BrunoPolaski/go-chat-app/internal/domain/entity"
 	"github.com/BrunoPolaski/go-chat-app/internal/domain/entity/dto"
 	"github.com/BrunoPolaski/go-chat-app/internal/infra/thirdparty/thirdparty_contract"
@@ -17,35 +20,20 @@ func NewAuthRepository(database thirdparty_contract.DatabaseContract) *authRepos
 	}
 }
 
-func (ar *authRepository) FindUser(email string) (entity.User, error) {
+func (ar *authRepository) FindUser(email string) (entity.User, *utility.RestErr) {
 	conn, err := ar.database.Connect()
 	if err != nil {
-		return nil, err
-	}
-	defer conn.Close()
-
-	stmt, err := conn.Prepare("SELECT * FROM users WHERE email = ?")
-	if err != nil {
-		return nil, err
-	}
-	defer stmt.Close()
-
-	result, err := stmt.Query(email)
-	if err != nil {
-		return nil, err
+		return nil, utility.NewInternalServerError("error when trying to connect to database")
 	}
 
-	defer result.Close()
-
-	if result.Next() {
-		var userDto dto.UserDTO
-		err = result.Scan(&userDto)
-		if err != nil {
-			return nil, err
+	var userDto dto.UserDTO
+	row := conn.QueryRow("SELECT id, name, email, password FROM users WHERE email = ?", email)
+	if err := row.Scan(&userDto.ID, &userDto.Name, &userDto.Email, &userDto.Password); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, utility.NewNotFoundError("User not found")
 		}
-
-		return userDto.ToDomain(), nil
+		return nil, utility.NewInternalServerError("error when trying to find user")
 	}
 
-	return nil, utility.NewNotFoundError("User not found")
+	return userDto.ToDomain(), nil
 }

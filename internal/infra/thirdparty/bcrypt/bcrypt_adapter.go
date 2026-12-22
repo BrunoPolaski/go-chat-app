@@ -1,11 +1,13 @@
 package bcrypt
 
+import "golang.org/x/crypto/bcrypt"
+
 type BcryptAdapter struct{}
 
 func (ba *BcryptAdapter) GenerateFromPassword(password []byte, cost int) ([]byte, error) {
-	return nil, nil
+	return bcrypt.GenerateFromPassword(password, cost)
 }
 
 func (ba *BcryptAdapter) CompareHashAndPassword(hashedPassword, password []byte) error {
-	return nil
+	return bcrypt.CompareHashAndPassword(hashedPassword, password)
 }

@@ -9,17 +9,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type authController struct {
+type AuthController struct {
 	authService service.AuthService
 }
 
-func NewAuthController(authService service.AuthService) authController {
-	return authController{
+func NewAuthController(authService service.AuthService) *AuthController {
+	return &AuthController{
 		authService: authService,
 	}
 }
 
-func (lc *authController) SignIn(c *gin.Context) {
+func (lc *AuthController) SignIn(c *gin.Context) {
 	var user request.LoginRequest
 	var ok bool
 	if user.Username, user.Password, ok = c.Request.BasicAuth(); !ok {

@@ -1,41 +1,54 @@
 package service
 
 import (
+	"net/http"
+	"time"
+
 	"github.com/BrunoPolaski/go-chat-app/internal/domain/repository/contracts"
 	"github.com/BrunoPolaski/go-chat-app/internal/infra/thirdparty/thirdparty_contract"
 	"github.com/BrunoPolaski/go-chat-app/pkg/utility"
-	"github.com/golang-jwt/jwt/v5"
 )
+
+const tokenTTL = time.Hour
+
+type AuthService interface {
+	SignIn(email, password string) (string, *utility.RestErr)
+}
 
 type authService struct {
 	authRepository contracts.AuthRepositoryContract
+	encryptor      thirdparty_contract.EncryptorContract
 	jwt            thirdparty_contract.JWTContract
 }
 
-func NewAuthService(authRepository contracts.AuthRepositoryContract, jwt thirdparty_contract.JWTContract) *authService {
+func NewAuthService(
+	authRepository contracts.AuthRepositoryContract,
+	encryptor thirdparty_contract.EncryptorContract,
+	jwt thirdparty_contract.JWTContract,
+) AuthService {
 	return &authService{
 		authRepository: authRepository,
+		encryptor:      encryptor,
 		jwt:            jwt,
 	}
 }
 
 func (as *authService) SignIn(email, password string) (string, *utility.RestErr) {
-	err := as.authRepository.SignIn(email, password)
+	user, err := as.authRepository.FindUser(email)
 	if err != nil {
+		if err.Code == http.StatusNotFound {
+			return "", utility.NewUnauthorizedError("invalid credentials")
+		}
 		return "", err
 	}
 
-	var token string
-	token, err = as.jwt.GenerateToken(
-		jwt.MapClaims{
-			"email": email,
-		},
-	)
-
-	if err != nil {
-		return "", err
-	} else {
-		return token, nil
+	if as.encryptor.CompareHashAndPassword([]byte(user.GetPassword()), []byte(password)) != nil {
+		return "", utility.NewUnauthorizedError("invalid credentials")
 	}
 
+	return as.jwt.GenerateToken(map[string]interface{}{
+		"sub":   user.GetID(),
+		"email": user.GetEmail(),
+		"exp":   time.Now().Add(tokenTTL).Unix(),
+	})
 }
