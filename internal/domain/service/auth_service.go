@@ -9,7 +9,11 @@ import (
 	"github.com/BrunoPolaski/go-chat-app/pkg/utility"
 )
 
-const tokenTTL = time.Hour
+const (
+	tokenTTL   = time.Hour
+	dummyCost  = 10
+	dummyInput = "dummy-password"
+)
 
 type AuthService interface {
 	SignIn(email, password string) (string, *utility.RestErr)
@@ -19,6 +23,7 @@ type authService struct {
 	authRepository contracts.AuthRepositoryContract
 	encryptor      thirdparty_contract.EncryptorContract
 	jwt            thirdparty_contract.JWTContract
+	dummyHash      []byte
 }
 
 func NewAuthService(
@@ -26,10 +31,13 @@ func NewAuthService(
 	encryptor thirdparty_contract.EncryptorContract,
 	jwt thirdparty_contract.JWTContract,
 ) AuthService {
+	dummyHash, _ := encryptor.GenerateFromPassword([]byte(dummyInput), dummyCost)
+
 	return &authService{
 		authRepository: authRepository,
 		encryptor:      encryptor,
 		jwt:            jwt,
+		dummyHash:      dummyHash,
 	}
 }
 
@@ -37,6 +45,7 @@ func (as *authService) SignIn(email, password string) (string, *utility.RestErr)
 	user, err := as.authRepository.FindUser(email)
 	if err != nil {
 		if err.Code == http.StatusNotFound {
+			as.encryptor.CompareHashAndPassword(as.dummyHash, []byte(password))
 			return "", utility.NewUnauthorizedError("invalid credentials")
 		}
 		return "", err
