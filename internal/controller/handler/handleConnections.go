@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync/atomic"
 
 	entity "github.com/BrunoPolaski/go-chat-app/internal/domain/entity/http"
@@ -15,29 +16,57 @@ var nextClientID atomic.Uint64
 type HandleConnections struct {
 	logger         thirdparty_contract.LoggerContract
 	handleMessages HandleMessages
+	jwt            thirdparty_contract.JWTContract
 }
 
-func NewHandleConnections(logger thirdparty_contract.LoggerContract, handleMessages HandleMessages) HandleConnections {
+func NewHandleConnections(logger thirdparty_contract.LoggerContract, handleMessages HandleMessages, jwt thirdparty_contract.JWTContract) HandleConnections {
 	return HandleConnections{
 		logger:         logger,
 		handleMessages: handleMessages,
+		jwt:            jwt,
 	}
 }
 
+func bearerToken(r *http.Request) string {
+	if header := r.Header.Get("Authorization"); strings.HasPrefix(header, "Bearer ") {
+		return strings.TrimPrefix(header, "Bearer ")
+	}
+
+	return r.URL.Query().Get("token")
+}
+
+func (hc *HandleConnections) authenticate(r *http.Request) (string, bool) {
+	token := bearerToken(r)
+	if token == "" {
+		return "", false
+	}
+
+	claims, restErr := hc.jwt.ParseToken(token)
+	if restErr != nil {
+		return "", false
+	}
+
+	name, _ := claims["email"].(string)
+	return name, name != ""
+}
+
 func (hc *HandleConnections) Handle(w http.ResponseWriter, r *http.Request) {
+	name, ok := hc.authenticate(r)
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	conn, err := entity.Upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		hc.logger.Error(fmt.Sprintf("Could not upgrade connection, error: %v", err))
 		return
 	}
 
-	// Check the database for the user
-	// If the user is not found, return an error
-	// If the user is found, create a new client and add it to the server
-
 	client := &entity.Client{
 		Conn: conn,
 		ID:   strconv.FormatUint(nextClientID.Add(1), 10),
+		Name: name,
 	}
 
 	entity.ServerInstance.Mutex.Lock()
@@ -58,6 +87,6 @@ func (hc *HandleConnections) Handle(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 
-		hc.handleMessages.handle(client.ID, string(message))
+		hc.handleMessages.handle(client.ID, client.Name, string(message))
 	}
 }

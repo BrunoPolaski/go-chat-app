@@ -16,13 +16,13 @@ func NewHandleMessages(logger thirdparty_contract.LoggerContract) HandleMessages
 	return HandleMessages{logger: logger}
 }
 
-func (hm *HandleMessages) handle(senderID, message string) {
+func (hm *HandleMessages) handle(senderID, senderName, message string) {
 	entity.ServerInstance.Mutex.Lock()
 	defer entity.ServerInstance.Mutex.Unlock()
 
 	for id, client := range entity.ServerInstance.Clients {
 		if id != senderID {
-			err := client.Conn.WriteMessage(websocket.TextMessage, []byte(fmt.Sprintf("%s: %s", senderID, message)))
+			err := client.Conn.WriteMessage(websocket.TextMessage, []byte(fmt.Sprintf("%s: %s", senderName, message)))
 			if err != nil {
 				hm.logger.Error(fmt.Sprintf("Could not send message to %s, error: %v", id, err))
 			}

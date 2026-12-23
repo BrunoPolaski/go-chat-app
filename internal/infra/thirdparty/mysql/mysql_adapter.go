@@ -3,13 +3,16 @@ package mysql
 import (
 	"database/sql"
 	"errors"
+	"os"
 	"strings"
+	"sync"
 
 	"github.com/BrunoPolaski/go-chat-app/pkg/utility"
 	_ "github.com/go-sql-driver/mysql"
 )
 
 type mySQLAdapter struct {
+	mu sync.Mutex
 	db *sql.DB
 }
 
@@ -17,13 +20,23 @@ func NewMySQLAdapter() *mySQLAdapter {
 	return &mySQLAdapter{}
 }
 
+func dsn() string {
+	if value := os.Getenv("DB_DSN"); value != "" {
+		return value
+	}
+	return "root:root@tcp(127.0.0.1:3306)/chat_app"
+}
+
 func (msa *mySQLAdapter) Connect() (*sql.DB, error) {
+	msa.mu.Lock()
+	defer msa.mu.Unlock()
+
 	if msa.db != nil {
 		return msa.db, nil
 	}
 
 	var err error
-	msa.db, err = sql.Open("mysql", "root:root@tcp(127.0.0.1:3306)/chat")
+	msa.db, err = sql.Open("mysql", dsn())
 	if err != nil {
 		return nil, err
 	}
@@ -36,6 +49,9 @@ func (msa *mySQLAdapter) Connect() (*sql.DB, error) {
 }
 
 func (msa *mySQLAdapter) Disconnect() *utility.RestErr {
+	msa.mu.Lock()
+	defer msa.mu.Unlock()
+
 	if msa.db != nil {
 		if err := msa.db.Close(); err != nil {
 			return utility.NewInternalServerError("error when trying to disconnect from database")
