@@ -5,12 +5,14 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/BrunoPolaski/go-chat-app/pkg/utility"
 	_ "github.com/go-sql-driver/mysql"
 )
 
 type mySQLAdapter struct {
+	mu sync.Mutex
 	db *sql.DB
 }
 
@@ -26,6 +28,9 @@ func dsn() string {
 }
 
 func (msa *mySQLAdapter) Connect() (*sql.DB, error) {
+	msa.mu.Lock()
+	defer msa.mu.Unlock()
+
 	if msa.db != nil {
 		return msa.db, nil
 	}
@@ -44,6 +49,9 @@ func (msa *mySQLAdapter) Connect() (*sql.DB, error) {
 }
 
 func (msa *mySQLAdapter) Disconnect() *utility.RestErr {
+	msa.mu.Lock()
+	defer msa.mu.Unlock()
+
 	if msa.db != nil {
 		if err := msa.db.Close(); err != nil {
 			return utility.NewInternalServerError("error when trying to disconnect from database")
