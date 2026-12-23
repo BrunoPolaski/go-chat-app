@@ -30,6 +30,10 @@ func originAllowed(r *http.Request) bool {
 	}
 
 	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+
 	for _, o := range strings.Split(allowed, ",") {
 		if strings.TrimSpace(o) == origin {
 			return true
